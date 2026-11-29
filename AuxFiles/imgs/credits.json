@@ -3912,12 +3912,12 @@
   "added": "2026-11-24"
  },
  "AuxFiles/imgs/3/30/295480/2897141/5400890/6384187/1.png": {
-  "file": "Igreja de São Luís dos Franceses.JPG",
+  "file": "COLISEURECREIOS.jpg",
   "source": "Wikimedia Commons",
-  "license": "CC BY-SA 4.0",
-  "artist": "Hipersyl",
-  "page": "https://commons.wikimedia.org/wiki/File:Igreja_de_S%C3%A3o_Lu%C3%ADs_dos_Franceses.JPG",
-  "added": "2026-11-24"
+  "license": "CC0",
+  "artist": "Diogomedina",
+  "page": "https://commons.wikimedia.org/wiki/File:COLISEURECREIOS.jpg",
+  "added": "2026-11-29"
  },
  "AuxFiles/imgs/3/30/295480/2897141/5400890/6427487/6.png": {
   "file": "Lisboa LX Factory 1.jpg",
@@ -5373,6 +5373,70 @@
   "license": "CC BY-SA 4.0",
   "artist": "Andrzej Otrębski",
   "page": "https://commons.wikimedia.org/wiki/File:Lisboa_mural_Conquista_o_Sonho.jpg",
+  "added": "2026-11-29"
+ },
+ "AuxFiles/imgs/3/30/295480/2897141/5400890/6384187/2.png": {
+  "file": "Sociedade de Geografia de Lisboa.jpg",
+  "source": "Wikimedia Commons",
+  "license": "CC BY-SA 4.0",
+  "artist": "Redpill 87",
+  "page": "https://commons.wikimedia.org/wiki/File:Sociedade_de_Geografia_de_Lisboa.jpg",
+  "added": "2026-11-29"
+ },
+ "AuxFiles/imgs/3/30/295480/2897141/5400890/6384187/3.png": {
+  "file": "Teatro Villaret.jpg",
+  "source": "Wikimedia Commons",
+  "license": "CC BY-SA 4.0",
+  "artist": "Hipersyl",
+  "page": "https://commons.wikimedia.org/wiki/File:Teatro_Villaret.jpg",
+  "added": "2026-11-29"
+ },
+ "AuxFiles/imgs/3/30/295480/2897141/5400890/6384187/4.png": {
+  "file": "Fonte do Neptuno - Lisboa - Portugal 🇵🇹 (53664180168).jpg",
+  "source": "Wikimedia Commons",
+  "license": "CC BY-SA 2.0",
+  "artist": "Vitor Oliveira from Torres Vedras, PORTUGAL",
+  "page": "https://commons.wikimedia.org/wiki/File:Fonte_do_Neptuno_-_Lisboa_-_Portugal_%F0%9F%87%B5%F0%9F%87%B9_(53664180168).jpg",
+  "added": "2026-11-29"
+ },
+ "AuxFiles/imgs/3/30/295480/2897141/5400890/6384187/5.png": {
+  "file": "Cruzeiro de Arroios 7111.jpg",
+  "source": "Wikimedia Commons",
+  "license": "CC BY-SA 3.0",
+  "artist": "João Carvalho",
+  "page": "https://commons.wikimedia.org/wiki/File:Cruzeiro_de_Arroios_7111.jpg",
+  "added": "2026-11-29"
+ },
+ "AuxFiles/imgs/3/30/295480/2897141/5400890/6384187/6.png": {
+  "file": "Jardim Constantino in Lisbon, Portugal (55136537197).jpg",
+  "source": "Wikimedia Commons",
+  "license": "CC BY-SA 4.0",
+  "artist": "Philip Mallis from Melbourne",
+  "page": "https://commons.wikimedia.org/wiki/File:Jardim_Constantino_in_Lisbon%2C_Portugal_(55136537197).jpg",
+  "added": "2026-11-29"
+ },
+ "AuxFiles/imgs/3/30/295480/2897141/5400890/6384187/7.png": {
+  "file": "Mercado de Arroios.jpg",
+  "source": "Wikimedia Commons",
+  "license": "CC BY-SA 4.0",
+  "artist": "LittleT889",
+  "page": "https://commons.wikimedia.org/wiki/File:Mercado_de_Arroios.jpg",
+  "added": "2026-11-29"
+ },
+ "AuxFiles/imgs/3/30/295480/2897141/5400890/6384187/8.png": {
+  "file": "Igreja do Antigo Convento de Arroios LISBOA PORTUGAL Photographed by Ph.G. de MENDONCA (Wikidata Q74474004).jpg",
+  "source": "Wikimedia Commons",
+  "license": "CC BY-SA 4.0",
+  "artist": "P.G. de Mendonça",
+  "page": "https://commons.wikimedia.org/wiki/File:Igreja_do_Antigo_Convento_de_Arroios_LISBOA_PORTUGAL_Photographed_by_Ph.G._de_MENDONCA_(Wikidata_Q74474004).jpg",
+  "added": "2026-11-29"
+ },
+ "AuxFiles/imgs/3/30/295480/2897141/5400890/6384187/9.png": {
+  "file": "Palácio da Bemposta, Arroios, Lisboa 02.jpg",
+  "source": "Wikimedia Commons",
+  "license": "CC BY-SA 4.0",
+  "artist": "GualdimG",
+  "page": "https://commons.wikimedia.org/wiki/File:Pal%C3%A1cio_da_Bemposta%2C_Arroios%2C_Lisboa_02.jpg",
   "added": "2026-11-29"
  }
 }
