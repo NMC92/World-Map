@@ -1,6 +1,6 @@
 // Bumped whenever Earth.js changes, so the console can prove which build is
 // running. A stale cached bundle has already cost one round of debugging.
-window.__mappuBuild = '2026-11-30-leaf-no-zoom-parent-base';
+window.__mappuBuild = '2026-11-30-pins-on-deepest';
 
 // The lat/lon → map-frame maths, the parish point-in-polygon and the click chain
 // are in their own module so node can check them: tools/test-gps-frame.mjs. See
@@ -1057,12 +1057,13 @@ $(function()
 						let boundingRect = globEl.Path.getBBox();
 						if(parseInt(globEl.Element.AdminLevel_Child) > 1 && boundingRect.width < mapWidth/2 && boundingRect.height < mapHeight/2)
 							zoomOnElement(globEl, a.target.contentDocument);
-						// The parent stays DRAWN, under its children. Hiding it left every part of its
-						// area that no child covers as bare background, so Alavus - whose villages do
-						// not tile it - looked like open water when clicked, and a pin on that part
-						// floated on nothing. Children are appended after their parent, so they draw
-						// on top without any z-order work.
-						// A place can also be a parent - see showRegionPins.
+						// A parent that still has pins OF ITS OWN keeps its fill, under its children.
+						// Those are the pins that fall outside every child's area: the uncovered parts
+						// would otherwise be bare background and the pin would float on it, which is
+						// what made Alavus look like open water. A parent with no pins of its own hides
+						// as before, so clicking a region still replaces it with its children.
+						if(pinsForCurrentRegion().length === 0)
+							hidePath(globEl.Path);
 						showRegionPins(globEl, a.target.contentDocument);
 					}
 					else

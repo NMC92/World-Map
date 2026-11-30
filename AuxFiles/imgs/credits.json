@@ -6047,30 +6047,6 @@
   "page": "https://commons.wikimedia.org/wiki/File:Alavus_Church_20170613.jpg",
   "added": "2026-11-30"
  },
- "AuxFiles/imgs/3/30/54224/2375172/1702263/2785269/2641546/1.png": {
-  "file": "Töysä Church 3.jpg",
-  "source": "Wikimedia Commons",
-  "license": "CC BY-SA 4.0",
-  "artist": "Tiia Monto",
-  "page": "https://commons.wikimedia.org/wiki/File:T%C3%B6ys%C3%A4_Church_3.jpg",
-  "added": "2026-11-30"
- },
- "AuxFiles/imgs/3/30/54224/2375172/1702263/2785269/2641546/2.png": {
-  "file": "Keskinen Tuuri 3.jpg",
-  "source": "Wikimedia Commons",
-  "license": "CC BY-SA 3.0",
-  "artist": "Tiia Monto",
-  "page": "https://commons.wikimedia.org/wiki/File:Keskinen_Tuuri_3.jpg",
-  "added": "2026-11-30"
- },
- "AuxFiles/imgs/3/30/54224/2375172/1702263/2785269/2641546/3.png": {
-  "file": "Tuuri railway station 20190614.jpg",
-  "source": "Wikimedia Commons",
-  "license": "CC BY-SA 4.0",
-  "artist": "Santeri Viinamäki",
-  "page": "https://commons.wikimedia.org/wiki/File:Tuuri_railway_station_20190614.jpg",
-  "added": "2026-11-30"
- },
  "AuxFiles/imgs/3/30/54224/2375172/1702263/2785269/2641546/4.png": {
   "file": "Alavuden taistelun 17 8 1808 muistomerkki.jpg",
   "source": "Wikimedia Commons",
@@ -6085,6 +6061,30 @@
   "license": "CC BY-SA 4.0",
   "artist": "Weisself",
   "page": "https://commons.wikimedia.org/wiki/File:Alavuden_helluntaiseurakunta_Alavus_Pentecostal_Church_2024.jpg",
+  "added": "2026-11-30"
+ },
+ "AuxFiles/imgs/3/30/54224/2375172/1702263/2785269/2641546/2523701/2574348/1.png": {
+  "file": "Töysä Church 3.jpg",
+  "source": "Wikimedia Commons",
+  "license": "CC BY-SA 4.0",
+  "artist": "Tiia Monto",
+  "page": "https://commons.wikimedia.org/wiki/File:T%C3%B6ys%C3%A4_Church_3.jpg",
+  "added": "2026-11-30"
+ },
+ "AuxFiles/imgs/3/30/54224/2375172/1702263/2785269/2641546/2523701/2.png": {
+  "file": "Keskinen Tuuri 3.jpg",
+  "source": "Wikimedia Commons",
+  "license": "CC BY-SA 3.0",
+  "artist": "Tiia Monto",
+  "page": "https://commons.wikimedia.org/wiki/File:Keskinen_Tuuri_3.jpg",
+  "added": "2026-11-30"
+ },
+ "AuxFiles/imgs/3/30/54224/2375172/1702263/2785269/2641546/2523701/3.png": {
+  "file": "Tuuri railway station 20190614.jpg",
+  "source": "Wikimedia Commons",
+  "license": "CC BY-SA 4.0",
+  "artist": "Santeri Viinamäki",
+  "page": "https://commons.wikimedia.org/wiki/File:Tuuri_railway_station_20190614.jpg",
   "added": "2026-11-30"
  }
 }
