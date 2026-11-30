@@ -1,6 +1,6 @@
 // Bumped whenever Earth.js changes, so the console can prove which build is
 // running. A stale cached bundle has already cost one round of debugging.
-window.__mappuBuild = '2026-11-30-pins-on-parent';
+window.__mappuBuild = '2026-11-30-leaf-no-zoom-parent-base';
 
 // The lat/lon → map-frame maths, the parish point-in-polygon and the click chain
 // are in their own module so node can check them: tools/test-gps-frame.mjs. See
@@ -1057,7 +1057,11 @@ $(function()
 						let boundingRect = globEl.Path.getBBox();
 						if(parseInt(globEl.Element.AdminLevel_Child) > 1 && boundingRect.width < mapWidth/2 && boundingRect.height < mapHeight/2)
 							zoomOnElement(globEl, a.target.contentDocument);
-						hidePath(globEl.Path);
+						// The parent stays DRAWN, under its children. Hiding it left every part of its
+						// area that no child covers as bare background, so Alavus - whose villages do
+						// not tile it - looked like open water when clicked, and a pin on that part
+						// floated on nothing. Children are appended after their parent, so they draw
+						// on top without any z-order work.
 						// A place can also be a parent - see showRegionPins.
 						showRegionPins(globEl, a.target.contentDocument);
 					}
@@ -1065,12 +1069,12 @@ $(function()
 					{
 						hideLoader();
 						span.innerHTML = globEl.Element.Name_Child + pinsFilterNote(globEl.Element);
+						// No descendants and no pins means there is nothing to show here, so the view
+						// stays where it is. The zoom belongs to pins (showRegionPins zooms to them) or
+						// to a parent revealing its children; a leaf with nothing in it must not move
+						// the map at all.
 						if(pinsForCurrentRegion().length > 0)
 							showRegionPins(globEl, a.target.contentDocument);
-						// Childless with no pins: stay on this element. This used to re-show the PARENT,
-						// zoom to the parent and then hide it, so clicking a village made its parent
-						// flash and vanish while the view jumped outwards for no reason.
-						zoomOnElement(globEl, a.target.contentDocument);
 						return;
 					}
 					let elsLoaded = childrenElements.filter(el => binarySearchGlobal(global, el.Id) !== -1).filter(el => el.CountryCode_Child === globEl.Element.CountryCode_Child);
