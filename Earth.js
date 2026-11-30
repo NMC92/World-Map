@@ -1,6 +1,6 @@
 // Bumped whenever Earth.js changes, so the console can prove which build is
 // running. A stale cached bundle has already cost one round of debugging.
-window.__mappuBuild = '2026-12-01-image-root-derived';
+window.__mappuBuild = '2026-12-01-clean-pins';
 
 // The lat/lon → map-frame maths, the parish point-in-polygon and the click chain
 // are in their own module so node can check them: tools/test-gps-frame.mjs. See
@@ -958,27 +958,41 @@ $(function()
 						pathPin.setAttributeNS(null, "class", `pin`);
 						pathPin.setAttributeNS(null, "name", foundPin.Name);
 						
-						let pathImgs = buildPathImgs(globEl, foundPin);
-						imgPin.setAttributeNS('http://www.w3.org/1999/xlink', "xlink:href", pathImgs);
-						imgPin.setAttributeNS(null, "width", Number((foundPin.Width * pinScale).toFixed(4)));
-						imgPin.setAttributeNS(null, "height", Number((foundPin.Height * pinScale).toFixed(4)));
-						imgPin.setAttributeNS(null, "id", `image/${foundPin.Element_Id}-${foundPin.Id}`);
-						imgPin.setAttributeNS(null, "x", Number(scaledPinAxis(foundPin.X, foundPin, pinScale, true).toFixed(3)));
-						imgPin.setAttributeNS(null, "y", Number(scaledPinAxis(foundPin.Y, foundPin, pinScale, false).toFixed(3)));
-						imgPin.setAttributeNS(null, "class", "img");
+						// A pin with no photograph gets the teardrop only. Pointing an <image> at a
+						// path that was never uploaded draws the browser's broken-image glyph, which
+						// is what the photo backlog looked like with the "hide pins without pictures"
+						// toggle off - a grid of torn icons instead of clean, pictureless pins.
+						const hasPicture = foundPin.Image !== undefined && foundPin.Image !== null && foundPin.Image !== '';
+						const pathImgs = hasPicture ? buildPathImgs(globEl, foundPin) : '';
+						if(hasPicture)
+						{
+							imgPin.setAttributeNS('http://www.w3.org/1999/xlink', "xlink:href", pathImgs);
+							imgPin.setAttributeNS(null, "width", Number((foundPin.Width * pinScale).toFixed(4)));
+							imgPin.setAttributeNS(null, "height", Number((foundPin.Height * pinScale).toFixed(4)));
+							imgPin.setAttributeNS(null, "id", `image/${foundPin.Element_Id}-${foundPin.Id}`);
+							imgPin.setAttributeNS(null, "x", Number(scaledPinAxis(foundPin.X, foundPin, pinScale, true).toFixed(3)));
+							imgPin.setAttributeNS(null, "y", Number(scaledPinAxis(foundPin.Y, foundPin, pinScale, false).toFixed(3)));
+							imgPin.setAttributeNS(null, "class", "img");
+						}
 						
 						pathPin.addEventListener('mouseover', () => onPinHoverIn(foundPin));
 						pathPin.addEventListener('mouseout', () => onPinHoverOut(foundPin));
 						pathPin.addEventListener('click', () => onPinClick(foundPin, pathPin));
-						imgPin.addEventListener('mouseover', () => onPinHoverIn(foundPin));
-						imgPin.addEventListener('mouseout', () => onPinHoverOut(foundPin));
-						imgPin.addEventListener('click', () => onPinClick(foundPin, pathPin));
+						if(hasPicture)
+						{
+							imgPin.addEventListener('mouseover', () => onPinHoverIn(foundPin));
+							imgPin.addEventListener('mouseout', () => onPinHoverOut(foundPin));
+							imgPin.addEventListener('click', () => onPinClick(foundPin, pathPin));
+						}
 						
 						foundPin.Path = pathPin;
-						foundPin.Img = imgPin;
+						// Hide/show and focus treat .Img as "the other half of the pin". With no
+						// picture there is only one element, so it stands in for both.
+						foundPin.Img = hasPicture ? imgPin : pathPin;
 						
 						fragment.appendChild(pathPin);
-						fragment.appendChild(imgPin);
+						if(hasPicture)
+							fragment.appendChild(imgPin);
 						if(!pinIsVisible(foundPin))
 						{
 							$(pathPin).hide();
