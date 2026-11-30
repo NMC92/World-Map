@@ -1,6 +1,6 @@
 // Bumped whenever Earth.js changes, so the console can prove which build is
 // running. A stale cached bundle has already cost one round of debugging.
-window.__mappuBuild = '2026-11-27-back-keeps-parish';
+window.__mappuBuild = '2026-11-30-pins-on-parent';
 
 // The lat/lon → map-frame maths, the parish point-in-polygon and the click chain
 // are in their own module so node can check them: tools/test-gps-frame.mjs. See
@@ -15,7 +15,7 @@ let CC = '';
 // Where pin images are served from. Empty means "same directory": the workbench
 // keeps AuxFiles/imgs/ on disk. The published copy sets the bucket root, whose
 // keys are the same paths without the AuxFiles/imgs/ prefix.
-const IMG_ROOT = 'https://storage.googleapis.com/bucket-wm8/';
+const IMG_ROOT = '';
 
 // Test hooks, off unless the page is opened as index.html?proto=1 (see MANUAL-TESTS.md):
 // &fix=lat,lon feeds a synthetic fix through the same code path as the Locate button,
@@ -837,6 +837,138 @@ $(function()
 				loadPins(globEl);
 		}
 
+		/**
+		 * Draw the current region's pins, with the highlight dropdown when there is more than one.
+		 *
+		 * Extracted from applyEvList's leaf branch so that an element which is BOTH a place and a
+		 * parent can have pins. Portugal never exposed the difference - all 3,258 level-8 rows there
+		 * are leaves - but 72 of Finland's 308 level-8 rows have village children, and pins on those
+		 * municipalities were unreachable: clicking one drilled into the villages and the pin branch
+		 * never ran.
+		 */
+		function showRegionPins(globEl, doc)
+		{
+			let matchingPins = pinsForCurrentRegion();
+			if(matchingPins.length > 0)
+			{
+				let fragment = document.createDocumentFragment();
+				pinClicked = false;
+				
+				matchingPins = orderPins(matchingPins);
+				let sel = document.createElement("select"), optionAux = document.createElement("option");
+				
+				if($('#container').children().length === 0)
+				{
+					optionAux.value = null;
+					optionAux.text = "Please choose an option:";
+					sel.appendChild(optionAux);
+				}
+				
+				matchingPins.forEach((foundPin, index) =>
+				{
+					if($('#container').children().length === 0 && pinIsVisible(foundPin))
+					{
+						let opt = document.createElement("option");
+						opt.value = foundPin.Id;
+						opt.text = foundPin.Name;
+						sel.appendChild(opt);
+					}
+					
+					if(foundPin.Path === undefined)
+					{
+						console.log("Pin(s) found!");
+						let pathPin = document.createElementNS("http://www.w3.org/2000/svg", "path"), imgPin = document.createElementNS("http://www.w3.org/2000/svg", "image");
+						
+						pathPin.setAttributeNS(null, "d", foundPin.D);
+						pathPin.setAttributeNS(null, "id", `pin/${foundPin.Element_Id}-${foundPin.Id}`);
+						pathPin.setAttributeNS(null, "class", `pin`);
+						pathPin.setAttributeNS(null, "name", foundPin.Name);
+						
+						let pathImgs = buildPathImgs(globEl, foundPin);
+						imgPin.setAttributeNS('http://www.w3.org/1999/xlink', "xlink:href", pathImgs);
+						imgPin.setAttributeNS(null, "width", foundPin.Width);
+						imgPin.setAttributeNS(null, "height", foundPin.Height);
+						imgPin.setAttributeNS(null, "id", `image/${foundPin.Element_Id}-${foundPin.Id}`);
+						imgPin.setAttributeNS(null, "x", foundPin.X);
+						imgPin.setAttributeNS(null, "y", foundPin.Y);
+						imgPin.setAttributeNS(null, "class", "img");
+						
+						pathPin.addEventListener('mouseover', () => onPinHoverIn(foundPin));
+						pathPin.addEventListener('mouseout', () => onPinHoverOut(foundPin));
+						pathPin.addEventListener('click', () => onPinClick(foundPin, pathPin));
+						imgPin.addEventListener('mouseover', () => onPinHoverIn(foundPin));
+						imgPin.addEventListener('mouseout', () => onPinHoverOut(foundPin));
+						imgPin.addEventListener('click', () => onPinClick(foundPin, pathPin));
+						
+						foundPin.Path = pathPin;
+						foundPin.Img = imgPin;
+						
+						fragment.appendChild(pathPin);
+						fragment.appendChild(imgPin);
+						if(!pinIsVisible(foundPin))
+						{
+							$(pathPin).hide();
+							$(imgPin).hide();
+						}
+					}
+					else
+					{
+						if(pinIsVisible(foundPin))
+						{
+							if($(foundPin.Path).css('display') === 'none')
+							{
+								$(foundPin.Path).show();
+								$(foundPin.Img).show();
+							}
+						}
+						else
+						{
+							$(foundPin.Path).hide();
+							$(foundPin.Img).hide();
+						}
+					}
+				});
+				if($('#container').children().length === 0)
+				{
+					let label = document.createElement("label");
+					label.innerHTML = "Highlights: "
+					$('#container')[0].appendChild(label).appendChild(sel);
+					sel.addEventListener("change", op =>
+					{
+						// Resolve by the option's VALUE, not by its position.
+						//
+						// This used to be orderPins(pinsForCurrentRegion())[selectedIndex-1],
+						// which assumes the options were appended in sorted order. They are
+						// appended in file order, so choosing a name selected a DIFFERENT
+						// pin whenever the two orders disagreed - e.g. Avenidas Novas, where
+						// the first option reads "Estação São Sebastião..." but index 1
+						// resolved to "Estação CP Entrecampos".
+						//
+						// The option value already carries the pin's Id, so use it.
+						const wanted = String(op.target.value);
+						let selectedPin = pinsForCurrentRegion().find(pin => String(pin.Id) === wanted);
+						if(selectedPin === undefined)
+							selectedPin = orderPins(pinsForCurrentRegion())[op.target.selectedIndex-1];
+						if(selectedPin !== undefined && selectedPin.Id !== undefined)
+						{
+							setOtherPinsVisible(selectedPin, false);
+							pinClicked = true;
+							focusedPin = selectedPin;
+							$(selectedPin.Path).show();
+							$(selectedPin.Img).show();
+							zoomOnElement(selectedPin.Path, doc);
+							span.innerHTML = `Highlight: ${sel.options[op.target.selectedIndex].innerText}`;
+						}
+					});
+				}
+				else
+					$(document).find('select')[0].options.selectedIndex = 0;
+				
+				htmlPaths.append(fragment);
+				zoomOnElement(globEl, doc);
+			}
+		}
+
 		function applyEvList(globEl, element)
 		{
 			// loadPins used to be declared here. It is now at the same level as
@@ -926,137 +1058,19 @@ $(function()
 						if(parseInt(globEl.Element.AdminLevel_Child) > 1 && boundingRect.width < mapWidth/2 && boundingRect.height < mapHeight/2)
 							zoomOnElement(globEl, a.target.contentDocument);
 						hidePath(globEl.Path);
+						// A place can also be a parent - see showRegionPins.
+						showRegionPins(globEl, a.target.contentDocument);
 					}
 					else
 					{
 						hideLoader();
 						span.innerHTML = globEl.Element.Name_Child + pinsFilterNote(globEl.Element);
-						let matchingPins = pinsForCurrentRegion();
-						if(matchingPins.length > 0)
-						{
-							let fragment = document.createDocumentFragment();
-							pinClicked = false;
-							
-							matchingPins = orderPins(matchingPins);
-							let sel = document.createElement("select"), optionAux = document.createElement("option");
-							
-							if($('#container').children().length === 0)
-							{
-								optionAux.value = null;
-								optionAux.text = "Please choose an option:";
-								sel.appendChild(optionAux);
-							}
-							
-							matchingPins.forEach((foundPin, index) =>
-							{
-								if($('#container').children().length === 0 && pinIsVisible(foundPin))
-								{
-									let opt = document.createElement("option");
-									opt.value = foundPin.Id;
-									opt.text = foundPin.Name;
-									sel.appendChild(opt);
-								}
-								
-								if(foundPin.Path === undefined)
-								{
-									console.log("Pin(s) found!");
-									let pathPin = document.createElementNS("http://www.w3.org/2000/svg", "path"), imgPin = document.createElementNS("http://www.w3.org/2000/svg", "image");
-									
-									pathPin.setAttributeNS(null, "d", foundPin.D);
-									pathPin.setAttributeNS(null, "id", `pin/${foundPin.Element_Id}-${foundPin.Id}`);
-									pathPin.setAttributeNS(null, "class", `pin`);
-									pathPin.setAttributeNS(null, "name", foundPin.Name);
-									
-									let pathImgs = buildPathImgs(globEl, foundPin);
-									imgPin.setAttributeNS('http://www.w3.org/1999/xlink', "xlink:href", pathImgs);
-									imgPin.setAttributeNS(null, "width", foundPin.Width);
-									imgPin.setAttributeNS(null, "height", foundPin.Height);
-									imgPin.setAttributeNS(null, "id", `image/${foundPin.Element_Id}-${foundPin.Id}`);
-									imgPin.setAttributeNS(null, "x", foundPin.X);
-									imgPin.setAttributeNS(null, "y", foundPin.Y);
-									imgPin.setAttributeNS(null, "class", "img");
-									
-									pathPin.addEventListener('mouseover', () => onPinHoverIn(foundPin));
-									pathPin.addEventListener('mouseout', () => onPinHoverOut(foundPin));
-									pathPin.addEventListener('click', () => onPinClick(foundPin, pathPin));
-									imgPin.addEventListener('mouseover', () => onPinHoverIn(foundPin));
-									imgPin.addEventListener('mouseout', () => onPinHoverOut(foundPin));
-									imgPin.addEventListener('click', () => onPinClick(foundPin, pathPin));
-									
-									foundPin.Path = pathPin;
-									foundPin.Img = imgPin;
-									
-									fragment.appendChild(pathPin);
-									fragment.appendChild(imgPin);
-									if(!pinIsVisible(foundPin))
-									{
-										$(pathPin).hide();
-										$(imgPin).hide();
-									}
-								}
-								else
-								{
-									if(pinIsVisible(foundPin))
-									{
-										if($(foundPin.Path).css('display') === 'none')
-										{
-											$(foundPin.Path).show();
-											$(foundPin.Img).show();
-										}
-									}
-									else
-									{
-										$(foundPin.Path).hide();
-										$(foundPin.Img).hide();
-									}
-								}
-							});
-							if($('#container').children().length === 0)
-							{
-								let label = document.createElement("label");
-								label.innerHTML = "Highlights: "
-								$('#container')[0].appendChild(label).appendChild(sel);
-								sel.addEventListener("change", op =>
-								{
-									// Resolve by the option's VALUE, not by its position.
-									//
-									// This used to be orderPins(pinsForCurrentRegion())[selectedIndex-1],
-									// which assumes the options were appended in sorted order. They are
-									// appended in file order, so choosing a name selected a DIFFERENT
-									// pin whenever the two orders disagreed - e.g. Avenidas Novas, where
-									// the first option reads "Estação São Sebastião..." but index 1
-									// resolved to "Estação CP Entrecampos".
-									//
-									// The option value already carries the pin's Id, so use it.
-									const wanted = String(op.target.value);
-									let selectedPin = pinsForCurrentRegion().find(pin => String(pin.Id) === wanted);
-									if(selectedPin === undefined)
-										selectedPin = orderPins(pinsForCurrentRegion())[op.target.selectedIndex-1];
-									if(selectedPin !== undefined && selectedPin.Id !== undefined)
-									{
-										setOtherPinsVisible(selectedPin, false);
-										pinClicked = true;
-										focusedPin = selectedPin;
-										$(selectedPin.Path).show();
-										$(selectedPin.Img).show();
-										zoomOnElement(selectedPin.Path, a.target.contentDocument);
-										span.innerHTML = `Highlight: ${sel.options[op.target.selectedIndex].innerText}`;
-									}
-								});
-							}
-							else
-								$(document).find('select')[0].options.selectedIndex = 0;
-							
-							htmlPaths.append(fragment);
-							zoomOnElement(globEl, a.target.contentDocument);
-						}
-						else
-						{
-							let par = clicked.at(-2);
-							showPath(par.Path, par.D);
-							zoomOnElement(par, a.target.contentDocument);
-							hidePath(par.Path);
-						}
+						if(pinsForCurrentRegion().length > 0)
+							showRegionPins(globEl, a.target.contentDocument);
+						// Childless with no pins: stay on this element. This used to re-show the PARENT,
+						// zoom to the parent and then hide it, so clicking a village made its parent
+						// flash and vanish while the view jumped outwards for no reason.
+						zoomOnElement(globEl, a.target.contentDocument);
 						return;
 					}
 					let elsLoaded = childrenElements.filter(el => binarySearchGlobal(global, el.Id) !== -1).filter(el => el.CountryCode_Child === globEl.Element.CountryCode_Child);
@@ -1819,7 +1833,7 @@ $(function()
 		 *
 		 * The answer covers every one of PT's 3,119 level-8 parishes, not just the 31
 		 * with pins: a bbox index (AuxFiles/PT/geom/bbox.json, built by
-		 * tools/build-pt-bbox.mjs) shortlists the candidates, and only the geometry
+		 * tools/build-country-bbox.mjs) shortlists the candidates, and only the geometry
 		 * bucket holding them is fetched. The frame itself was fitted around
 		 * Cascais–Sintra and is only extrapolated elsewhere — see the caveat in
 		 * gps-frame.js. An unpinned parish needs no special case here: clicking it
@@ -1840,9 +1854,13 @@ $(function()
 		 * is a browser rule, not a choice here.
 		 */
 		const GPS_FOLLOW_KEY = 'mappu.gpsFollow';
-		// The frame is fitted to Portuguese pins, so the parish lookup is PT-only. A
-		// country without pins would need its own fit and its own parish index.
-		const GPS_COUNTRY = 'PT';
+		// The parish lookup used to be Portugal-only, because the frame was fitted around
+		// Cascais–Sintra. The frame is a linear fit to Web Mercator, so it holds globally
+		// (the Polish cities Warsaw, Kraków, Gdańsk, Opole and Ciechocinek all land inside
+		// Poland's master outline through lonLatToXY), and what was really missing was a
+		// way to ask "which country is this fix in". AuxFiles/geom-countries.json answers
+		// that with one box per country; the country's own index and bbox index are then
+		// fetched on demand and cached per country.
 		// The dot's radius, in viewBox units: ≈ 65 ground metres at this latitude,
 		// a quarter of a pin's 0.2575 width, about 4 screen px at parish zoom.
 		const GPS_DOT_R = 0.1;
@@ -1852,7 +1870,7 @@ $(function()
 		// parish, in viewBox units: 0.05 ≈ 33 ground metres here. Parish outlines
 		// leave slivers between neighbours — measured 16 m between Venteira and
 		// Águas Livres at 38.7456, -9.2332 on 2026-11-24, where a fix inside neither
-		// answered "no Portuguese parish contains it" — so the tolerance is about
+		// answered "no parish contains it" — so the tolerance is about
 		// twice the widest gap seen, and well inside the 65 m dot and one pin width.
 		const GPS_NEAREST_PARISH = 0.05;
 
@@ -1870,8 +1888,11 @@ $(function()
 		let gpsParishId = '';     // the parish the view was last sent to
 		let gpsNearestPin = null;  // the pin #gps-nearest names and opens
 		let gpsOpened = false;    // has a fix ever successfully moved the view
-		let gpsParishes = null;    // promise of the country/bbox index, fetched once
-		let gpsBuckets = new Map(); // bucket name -> promise of { numericId -> path }
+		let gpsCountries = null;   // promise of the country boxes (geom-countries.json)
+		let gpsFrames = null;      // promise of the per-country frames (geom-frames.json)
+		let gpsFrame = null;       // the frame the current fix is placed with, or null for the default
+		const gpsParishes = new Map(); // country code -> promise of { cc, byId, index, bboxes }
+		let gpsBuckets = new Map(); // "CC/bucket" -> promise of { numericId -> path }
 
 		/**
 		 * The status area: one line of text, and an optional second line under it.
@@ -2057,40 +2078,124 @@ $(function()
 		}
 
 		/**
-		 * PT's parish index: every level-8 parish's name and parent chain (PT.json),
-		 * which bucket its outline lives in (geom/index.json), and one bbox per parish
-		 * (geom/bbox.json, written by tools/build-pt-bbox.mjs).
+		 * The per-country lat/lon → map frames, from AuxFiles/geom-frames.json.
 		 *
-		 * This used to hold only the 31 parishes that have pins, because their outlines
-		 * were the only ones the app had loaded. The bbox index makes every PT parish
-		 * answerable: shortlist by bbox, then fetch just the bucket(s) the shortlist
-		 * falls in. Pins.json is no longer needed here; its only use was the old mapped
-		 * set.
-		 *
-		 * Fetched once per page: ~1 MB PT.json, ~110 KB index, ~230 KB bbox index. The
-		 * app fetches PT.json itself when the country is opened, so the browser serves
-		 * it from its cache the second time.
+		 * Countries were pasted into the master SVG separately, each with its own scale
+		 * and offset, so there is no single global frame: the Portugal fit places a Polish
+		 * fix 8 km away from Poland's own geometry. The table carries a pin-fitted frame
+		 * where one exists and a box-derived one otherwise; anything missing falls back to
+		 * the Portugal FRAME.
 		 */
-		function loadGpsParishes()
+		function loadGpsFrames()
 		{
-			if (gpsParishes !== null)
-				return gpsParishes;
-			gpsParishes = Promise.all([
-				fetch(`${txt1}${GPS_COUNTRY}/${GPS_COUNTRY}${txt4}`).then(response => response.json()),
-				fetch(`${txt1}${GPS_COUNTRY}/geom/index.json`).then(response => response.json()),
-				fetch(`${txt1}${GPS_COUNTRY}/geom/bbox.json`).then(response => response.json()),
+			if (gpsFrames === null)
+			{
+				gpsFrames = fetch(`${txt1}geom-frames.json`).then(response => response.json())
+					.then(data => data.frames)
+					.catch(error =>
+					{
+						gpsFrames = null;   // retryable
+						throw error;
+					});
+			}
+			return gpsFrames;
+		}
+
+		async function gpsFrameFor(cc)
+		{
+			if (cc === null)
+				return null;
+			try
+			{
+				const frames = await loadGpsFrames();
+				return frames[cc] || null;
+			}
+			catch (error)
+			{
+				// A missing frame table must not cost the fix: the default frame still answers.
+				console.warn('[gps] per-country frames unavailable, using the default frame', error);
+				return null;
+			}
+		}
+
+		/**
+		 * The country containing a fix, chosen in LAT/LON — no frame involved.
+		 *
+		 * AuxFiles/geom-countries.json carries each country's geographic box (OSM relation
+		 * bounds) beside its map box. Resolving the country from lat/lon avoids a circular
+		 * dependency: testing a map box needs a frame, but which frame to use is the very
+		 * thing that differs per country — the Portugal fit put Paris inside the Netherlands.
+		 *
+		 * The smallest containing box wins, so an enclave answers for itself. A country that
+		 * wraps the antimeridian reports minlon > maxlon (Russia, the US, Fiji): a longitude
+		 * is then inside when it is beyond minlon OR before maxlon.
+		 */
+		function gpsCountryAt(lon, lat)
+		{
+			if (gpsCountries === null)
+			{
+				gpsCountries = fetch(`${txt1}geom-countries.json`).then(response => response.json())
+					.then(data => data.countries)
+					.catch(error =>
+					{
+						// Retryable, like the parish index: a failed fetch must not poison the rest.
+						gpsCountries = null;
+						throw error;
+					});
+			}
+			return gpsCountries.then(countries =>
+			{
+				let best = null;
+				for (const country of countries)
+				{
+					const box = country.ll;
+					if (!box)
+						continue;
+					if (lat < box[0] || lat > box[2])
+						continue;
+					const inside = box[1] <= box[3]
+						? lon >= box[1] && lon <= box[3]
+						: lon >= box[1] || lon <= box[3];
+					if (!inside)
+						continue;
+					const area = (box[2] - box[0]) * Math.abs(box[3] - box[1] > 0 ? box[3] - box[1] : box[3] + 360 - box[1]);
+					if (best === null || area < best.area)
+						best = { cc: country.cc, index: country.index !== false, name: country.name || country.cc, area };
+				}
+				return best === null ? null : { cc: best.cc, index: best.index, name: best.name };
+			});
+		}
+
+		/**
+		 * One country's parish index: `<CC>.json` (names and parent chain),
+		 * `geom/index.json` (which bucket holds each outline) and `geom/bbox.json`
+		 * (one box per level-8 parish), cached per country code.
+		 *
+		 * The bbox index makes the answer cheap: shortlist by box, then fetch only the
+		 * bucket(s) the shortlist falls in. Written by tools/build-country-bbox.mjs —
+		 * re-run that after any geometry change, or the boxes will not match the outlines.
+		 */
+		function loadGpsParishes(cc)
+		{
+			if (gpsParishes.has(cc))
+				return gpsParishes.get(cc);
+			const loading = Promise.all([
+				fetch(`${txt1}${cc}/${cc}${txt4}`).then(response => response.json()),
+				fetch(`${txt1}${cc}/geom/index.json`).then(response => response.json()),
+				fetch(`${txt1}${cc}/geom/bbox.json`).then(response => response.json()),
 			]).then(([country, index, bbox]) =>
 			{
 				const byId = new Map(country.map(record => [record.Id_Child, record]));
-				console.log(`[gps] ${Object.keys(bbox.parishes).length} level-8 parishes in the bbox index`);
-				return { byId, index, bboxes: bbox.parishes };
+				console.log(`[gps] ${cc}: ${Object.keys(bbox.parishes).length} level-8 parishes in the bbox index`);
+				return { cc, byId, index, bboxes: bbox.parishes };
 			}).catch(error =>
 			{
 				// A failed lookup must be retryable: forget the promise, report once.
-				gpsParishes = null;
+				gpsParishes.delete(cc);
 				throw error;
 			});
-			return gpsParishes;
+			gpsParishes.set(cc, loading);
+			return loading;
 		}
 
 		/**
@@ -2100,11 +2205,12 @@ $(function()
 		 * country is ~7 MB). The parsed rows are kept: Follow can deliver a fix every
 		 * second, and a walk within one municipality must not re-parse its bucket.
 		 */
-		function gpsBucket(name)
+		function gpsBucket(cc, name)
 		{
-			if (!gpsBuckets.has(name))
+			const key = `${cc}/${name}`;
+			if (!gpsBuckets.has(key))
 			{
-				gpsBuckets.set(name, fetchGeometryText(`${txt1}${GPS_COUNTRY}/geom/${name}`)
+				gpsBuckets.set(key, fetchGeometryText(`${txt1}${cc}/geom/${name}`)
 					.then(text =>
 					{
 						const rows = new Map();
@@ -2114,17 +2220,17 @@ $(function()
 							if (cut > 0)
 								rows.set(line.slice(cut + 1).trim(), line.slice(0, cut));
 						}
-						console.log(`[gps] geometry bucket ${name} (${rows.size} outlines)`);
+						console.log(`[gps] geometry bucket ${key} (${rows.size} outlines)`);
 						return rows;
 					})
 					.catch(error =>
 					{
 						// Keep a failed fetch retryable, like the index above.
-						gpsBuckets.delete(name);
+						gpsBuckets.delete(key);
 						throw error;
 					}));
 			}
-			return gpsBuckets.get(name);
+			return gpsBuckets.get(key);
 		}
 
 		/**
@@ -2135,9 +2241,11 @@ $(function()
 		 * and only the candidate outlines are tested. Overlaps resolve to the smaller
 		 * bbox, as before.
 		 */
-		async function gpsParishAt(x, y)
+		async function gpsParishAt(cc, x, y)
 		{
-			const data = await loadGpsParishes();
+			if (cc === null)
+				return null;
+			const data = await loadGpsParishes(cc);
 			const shortlist = shortlistByBbox(x / resizeVar, y / resizeVar, data.bboxes);
 			if (shortlist.length === 0)
 				return null;
@@ -2152,7 +2260,7 @@ $(function()
 				byBucket.get(name).push(number);
 			}
 			const geometryOf = new Map(await Promise.all(
-				[...byBucket.keys()].map(async name => [name, await gpsBucket(name)])));
+				[...byBucket.keys()].map(async name => [name, await gpsBucket(cc, name)])));
 			let found = null;
 			for (const [name, numbers] of byBucket)
 			{
@@ -2171,18 +2279,17 @@ $(function()
 					const box = data.bboxes[number];
 					const area = (box[2] - box[0]) * (box[3] - box[1]);
 					if (found === null || area < found.area)
-						found = { id: `relation/${number}`, name: record.Name_Child, record, rings, area };
+						found = { id: `relation/${number}`, name: record.Name_Child, record, rings, area, cc };
 				}
 			}
 			// Neighbouring outlines do not always meet. Measured on 2026-11-24 at
 			// 38.7456, -9.2332 (the Venteira / Águas Livres boundary): 1.2 m outside
 			// Venteira's edge and 15 m outside Águas Livres', inside neither. Without
-			// this, driving across a boundary answers "no Portuguese parish contains
-			// it" and the Highlights list goes empty. Snap to the closest outline, but
-			// only within GPS_NEAREST_PARISH so open water and the country's edge still
-			// answer null.
+			// this, driving across a boundary answers "no parish contains it" and the
+			// Highlights list goes empty. Snap to the closest outline, but only within
+			// GPS_NEAREST_PARISH so open water and a country's edge still answer null.
 			if (found === null)
-				found = await gpsNearestParish(x, y, data);
+				found = await gpsNearestParish(x, y, data, cc);
 			return found;
 		}
 
@@ -2193,7 +2300,7 @@ $(function()
 		 * nothing on the usual path. Distances are point-to-segment: a long straight
 		 * rural edge would otherwise be reported as far away as its nearest vertex.
 		 */
-		async function gpsNearestParish(x, y, data)
+		async function gpsNearestParish(x, y, data, cc)
 		{
 			const pad = GPS_NEAREST_PARISH / resizeVar;
 			const cs = x / resizeVar, cy = y / resizeVar;
@@ -2217,7 +2324,7 @@ $(function()
 				byBucket.get(name).push(number);
 			}
 			const geometryOf = new Map(await Promise.all(
-				[...byBucket.keys()].map(async name => [name, await gpsBucket(name)])));
+				[...byBucket.keys()].map(async name => [name, await gpsBucket(cc, name)])));
 			let best = null;
 			for (const [name, numbers] of byBucket)
 			{
@@ -2241,6 +2348,7 @@ $(function()
 							rings: ringsOfPath(d, resizeVar),
 							area: (data.bboxes[number][2] - data.bboxes[number][0]) * (data.bboxes[number][3] - data.bboxes[number][1]),
 							closest,
+							cc,
 						};
 				}
 			}
@@ -2268,7 +2376,7 @@ $(function()
 			console.log(`[gps] opening ${parish.name}: manifest ${Array.isArray(globalJson) ? globalJson.length : 'not loaded'},`
 				+ ` clicked ${clicked.length}, world path ${gpsPath('relation/3') === null ? 'missing' : 'present'}`);
 			await gpsWaitFor(() => Array.isArray(globalJson) && globalJson.length > 0, 'the world manifest');
-			const data = await loadGpsParishes();
+			const data = await loadGpsParishes(parish.cc);
 			const chain = parishChain(parish.record, data.byId, globalJson);
 			const open = clicked.map(element => element.Element.Id_Child);
 			let from = 0;
@@ -2310,8 +2418,8 @@ $(function()
 				if (next === undefined)
 				{
 					await gpsWaitFor(
-						() => pinsLoadedFor.has(GPS_COUNTRY),
-						`the pins of ${GPS_COUNTRY}`);
+						() => pinsLoadedFor.has(parish.cc),
+						`the pins of ${parish.cc}`);
 					await gpsWaitFor(() =>
 					{
 						const path = gpsPath(id);
@@ -2469,7 +2577,7 @@ $(function()
 				htmlPaths.appendChild(group);
 				gpsMarker = { group, halo, dot, cone };
 			}
-			const { x, y } = lonLatToXY(fix.lon, fix.lat);
+			const { x, y } = lonLatToXY(fix.lon, fix.lat, gpsFrame || undefined);
 			// A circle smaller than the dot could not be read; below that the accuracy
 			// is simply "the dot", which is what a map dot means at this zoom anyway.
 			const haloR = Math.max(GPS_DOT_R, accuracyRadius(fix.accuracy, fix.lat));
@@ -2530,7 +2638,7 @@ $(function()
 				gpsNearestPin = null;
 				return null;
 			}
-			const here = lonLatToXY(fix.lon, fix.lat);
+			const here = lonLatToXY(fix.lon, fix.lat, gpsFrame || undefined);
 			let best = null, bestMetres = Infinity;
 			for (const pin of pinsForCurrentRegion().filter(pinIsVisible))
 			{
@@ -2567,10 +2675,23 @@ $(function()
 			gpsStatus('You are here — matching against the parish outlines…');
 			let parish = null;
 			let at = null;
+			let country = null;
 			try
 			{
-				at = lonLatToXY(fix.lon, fix.lat);
-				parish = await gpsParishAt(at.x, at.y);
+				// Which country first, in lat/lon (frames are per-country, so they cannot be
+				// used before the country is known). Then place the fix with that country's OWN
+				// frame, which is the one its geometry was drawn in.
+				country = await gpsCountryAt(fix.lon, fix.lat);
+				if (country === null)
+					console.log('[gps] the fix is outside every country outline');
+				gpsFrame = await gpsFrameFor(country === null ? null : country.cc);
+				at = lonLatToXY(fix.lon, fix.lat, gpsFrame || undefined);
+				gpsDrawMarker(fix);   // reposition with the country frame, now that it is known
+				// A country with no split geometry has no parish index: skip the lookup entirely
+				// rather than requesting files that are not there (the 404 surfaced as a JSON error).
+				parish = country === null || country.index === false
+					? null
+					: await gpsParishAt(country.cc, at.x, at.y);
 			}
 			catch (error)
 			{
@@ -2578,19 +2699,22 @@ $(function()
 				gpsStatus('You are here, but the parish outlines could not be loaded.');
 				return;
 			}
-			// Say WHERE the fix landed and how precise it is. A null answer now means
-			// the frame put the point outside every Portuguese parish outline: outside
-			// the country, in water, or far enough from the fitted region that the
-			// extrapolation is off. The numbers are the only way to tell those apart.
+			// Say WHERE the fix landed and how precise it is. A null answer means the fix
+			// was outside every country outline (open water), or inside one whose parish
+			// outlines do not contain it and whose nearest outline is beyond the snap
+			// tolerance. The numbers are the only way to tell those apart.
 			const where = `${fix.lat.toFixed(4)}, ${fix.lon.toFixed(4)} ±${Math.round(fix.accuracy)} m`;
 			if (parish === null)
 			{
-				// Not resetting gpsParishId here on purpose: this is "outside PT's
+				// Not resetting gpsParishId here on purpose: this is "outside the
 				// parishes", not "no navigation happened yet". Resetting it made the view
 				// jump to the next parish entered even with Follow off — e.g. driving out
 				// of the area and back in.
 				console.log(`[gps] fix ${where} -> map ${at.x.toFixed(1)},${at.y.toFixed(1)}: no level-8 parish`);
-				gpsStatus(`You are here (${where}) — no Portuguese parish contains it.`);
+				if (country !== null && country.index === false)
+					gpsStatus(`You are here (${where}) — no parish index for ${country.name} yet.`);
+				else
+					gpsStatus(`You are here (${where}) — no parish contains it.`);
 				return;
 			}
 			// One line per parish change, not per fix: a watch can deliver fixes every
