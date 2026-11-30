@@ -1,6 +1,6 @@
 // Bumped whenever Earth.js changes, so the console can prove which build is
 // running. A stale cached bundle has already cost one round of debugging.
-window.__mappuBuild = '2026-11-30-pins-on-deepest';
+window.__mappuBuild = '2026-12-01-image-root-derived';
 
 // The lat/lon → map-frame maths, the parish point-in-polygon and the click chain
 // are in their own module so node can check them: tools/test-gps-frame.mjs. See
@@ -12,10 +12,26 @@ import { fetchGeometryText } from './geometry-fetch.js';
 
 let CC = '';
 
-// Where pin images are served from. Empty means "same directory": the workbench
-// keeps AuxFiles/imgs/ on disk. The published copy sets the bucket root, whose
-// keys are the same paths without the AuxFiles/imgs/ prefix.
-const IMG_ROOT = '';
+// Where pin images are served from: the bucket in the published copy, "same directory" in the
+// workbench, which keeps AuxFiles/imgs/ on disk.
+//
+// DERIVED, NOT SET AT DEPLOY TIME. This was a literal that differed between the two copies, and
+// publishing the workbench file silently reset it to '' - so every pin picture on the live site
+// became a 404 the moment the app was redeployed. Deriving it from the page's origin makes the
+// same file correct in both places, which is the only version of this that cannot rot.
+const IMG_ROOT = (typeof location === 'undefined'
+	|| location.protocol === 'file:'
+	|| /^(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0)$/.test(location.hostname || ''))
+	? ''
+	: 'https://storage.googleapis.com/bucket-wm8/';
+
+// Pin graphics are stored at ONE fixed size, tuned against Portuguese parishes. That is ~3% of
+// the view at click-zoom there, but 0.2% in a Finnish municipality, so the same pin looked 15x
+// smaller in Alavus. showRegionPins scales each pin about its tip to keep the Portuguese
+// proportion: the reference is the median bbox height of the PT level-8 parishes, and the cap
+// stops a country-sized element from drawing pins that cover everything.
+const PIN_SIZE_REFERENCE_HEIGHT = 8.8;
+const PIN_SCALE_MAX = 40;
 
 // Test hooks, off unless the page is opened as index.html?proto=1 (see MANUAL-TESTS.md):
 // &fix=lat,lon feeds a synthetic fix through the same code path as the Locate button,
@@ -498,9 +514,12 @@ $(function()
 		  parent.appendChild(targetElement);
 		}
 
-		function pinsForCurrentRegion()
+		function pinsForCurrentRegion(element)
 		{
-			return loadedPins.filter(pin => pin.Element_Id === clicked.at(-1).Element.Id);
+			// The clicked region unless a caller names one - the Back handler returns to the
+			// parent's pins before the clicked stack is rewound.
+			const region = element === undefined ? clicked.at(-1).Element : element;
+			return loadedPins.filter(pin => String(pin.Element_Id) === String(region.Id));
 		}
 
 		function setOtherPinsVisible(keepPin, visible)
@@ -837,6 +856,44 @@ $(function()
 				loadPins(globEl);
 		}
 
+		/** A pin's ground point: the teardrop tip. Same constants the app uses to place it. */
+		function pinTip(pin)
+		{
+			return { x: foundPinX(pin) + PIN_TIP_DX, y: foundPinY(pin) + PIN_TIP_DY };
+		}
+		function foundPinX(pin) { return pin.X; }
+		function foundPinY(pin) { return pin.Y; }
+
+		/**
+		 * Scale a stored pin path about its tip.
+		 *
+		 * Every pin path in the data is absolute M/C/Z only (checked across all 1,784 records), so
+		 * the numbers alternate x, y and can be scaled pairwise without parsing the curve.
+		 */
+		function scaledPinPath(d, pin, scale)
+		{
+			if(scale === 1 || !d)
+				return d;
+			const tip = pinTip(pin);
+			let axis = 0;
+			return d.replace(/-?\d+(?:\.\d+)?(?:e[-+]?\d+)?/g, number =>
+			{
+				const value = Number(number);
+				const out = axis++ % 2 === 0 ? tip.x + (value - tip.x) * scale : tip.y + (value - tip.y) * scale;
+				return String(Number(out.toFixed(3)));
+			});
+		}
+
+		/** Scale one coordinate of a point about the pin's tip (the image's own x or y). */
+		function scaledPinAxis(value, pin, scale, isX)
+		{
+			if(scale === 1)
+				return value;
+			const tip = pinTip(pin);
+			const base = isX ? tip.x : tip.y;
+			return base + (value - base) * scale;
+		}
+
 		/**
 		 * Draw the current region's pins, with the highlight dropdown when there is more than one.
 		 *
@@ -853,6 +910,23 @@ $(function()
 			{
 				let fragment = document.createDocumentFragment();
 				pinClicked = false;
+				
+				// A pin's graphic is stored at a fixed size. That size is ~3% of the view when a
+				// Portuguese parish is open, but 0.2% of it in a Finnish municipality, so the same
+				// pin looked 15x smaller in Alavus than in Queluz. Scale each pin about its tip so
+				// it keeps the Portuguese proportion: never smaller than stored, growing with the
+				// element it is drawn over. The record is untouched - only the drawn path and image.
+				const pinScale = (() =>
+				{
+					try
+					{
+						const box = globEl.Path.getBBox();
+						if(!box || !(box.height > 0))
+							return 1;
+						return Math.min(PIN_SCALE_MAX, Math.max(1, box.height / PIN_SIZE_REFERENCE_HEIGHT));
+					}
+					catch(error) { return 1; }
+				})();
 				
 				matchingPins = orderPins(matchingPins);
 				let sel = document.createElement("select"), optionAux = document.createElement("option");
@@ -879,18 +953,18 @@ $(function()
 						console.log("Pin(s) found!");
 						let pathPin = document.createElementNS("http://www.w3.org/2000/svg", "path"), imgPin = document.createElementNS("http://www.w3.org/2000/svg", "image");
 						
-						pathPin.setAttributeNS(null, "d", foundPin.D);
+						pathPin.setAttributeNS(null, "d", scaledPinPath(foundPin.D, foundPin, pinScale));
 						pathPin.setAttributeNS(null, "id", `pin/${foundPin.Element_Id}-${foundPin.Id}`);
 						pathPin.setAttributeNS(null, "class", `pin`);
 						pathPin.setAttributeNS(null, "name", foundPin.Name);
 						
 						let pathImgs = buildPathImgs(globEl, foundPin);
 						imgPin.setAttributeNS('http://www.w3.org/1999/xlink', "xlink:href", pathImgs);
-						imgPin.setAttributeNS(null, "width", foundPin.Width);
-						imgPin.setAttributeNS(null, "height", foundPin.Height);
+						imgPin.setAttributeNS(null, "width", Number((foundPin.Width * pinScale).toFixed(4)));
+						imgPin.setAttributeNS(null, "height", Number((foundPin.Height * pinScale).toFixed(4)));
 						imgPin.setAttributeNS(null, "id", `image/${foundPin.Element_Id}-${foundPin.Id}`);
-						imgPin.setAttributeNS(null, "x", foundPin.X);
-						imgPin.setAttributeNS(null, "y", foundPin.Y);
+						imgPin.setAttributeNS(null, "x", Number(scaledPinAxis(foundPin.X, foundPin, pinScale, true).toFixed(3)));
+						imgPin.setAttributeNS(null, "y", Number(scaledPinAxis(foundPin.Y, foundPin, pinScale, false).toFixed(3)));
 						imgPin.setAttributeNS(null, "class", "img");
 						
 						pathPin.addEventListener('mouseover', () => onPinHoverIn(foundPin));
@@ -2942,8 +3016,15 @@ $(function()
 				{
 					showPath(par.Path, par.D);
 					zoomOnElement(par, a.target.contentDocument);
-					hidePath(par.Path);
-					span.innerHTML = par.Element.Name_Child;
+					// Mirror the click rule: a parent that carries pins keeps its fill, or the pins
+					// it is about to draw would stand on bare background. Without pins it is cleared
+					// as before, because its children take over the view.
+					const parPins = pinsForCurrentRegion(par.Element);
+					if(parPins.length === 0)
+						hidePath(par.Path);
+					span.innerHTML = par.Element.Name_Child + pinsFilterNote(par.Element);
+					if(parPins.length > 0)
+						showRegionPins(par, a.target.contentDocument);
 				}
 				else
 				{
