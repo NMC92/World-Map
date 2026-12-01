@@ -1,6 +1,6 @@
 // Bumped whenever Earth.js changes, so the console can prove which build is
 // running. A stale cached bundle has already cost one round of debugging.
-window.__mappuBuild = '2026-12-01-pin-layer-centre';
+window.__mappuBuild = '2026-12-01-pan-pinch';
 
 // The lat/lon → map-frame maths, the parish point-in-polygon and the click chain
 // are in their own module so node can check them: tools/test-gps-frame.mjs. See
@@ -144,6 +144,178 @@ $(function()
 		const pinLayer = $map[0].createElementNS("http://www.w3.org/2000/svg", "g");
 		pinLayer.setAttributeNS(null, "id", "pin-layer");
 		htmlPaths.appendChild(pinLayer);
+		
+		// ---------------------------------------------------------------------------------------
+		// PAN AND PINCH.
+		//
+		// The visible region IS the inner SVG's viewBox, and until now the app only ever moved it
+		// by clicking a region. A fitted world map is letterboxed on a phone, so in landscape the
+		// spare width could not be used at all. These handlers move the viewBox directly - no
+		// animation, because that would lag the finger - and they hand taps through to the click
+		// handlers untouched: a gesture only counts once the finger has travelled DRAG_SLOP px.
+		//
+		// Coordinate maths comes from the same getScreenCTM().inverse() the click code uses, so it
+		// is expressed in map units and needs no knowledge of where the object sits on the page.
+		// ---------------------------------------------------------------------------------------
+		const mapRoot = $map[0].documentElement;
+		const GESTURE_MIN_VIEW = 0.35;   // about the tightest zoom a pin highlight uses
+		const GESTURE_SLOP = 8;          // client px before a touch stops being a tap
+		const gesture = { pointers: new Map(), lastDist: 0, lastMid: null, down: null, moved: 0, suppressClick: false };
+		
+		/** The current viewBox as [x, y, width, height], falling back to the whole map. */
+		function readViewBox()
+		{
+			const box = String(mapRoot.getAttribute('viewBox') || '').trim().split(/\s+/).map(Number);
+			if(box.length !== 4 || !box.every(Number.isFinite) || box[2] <= 0 || box[3] <= 0)
+				return [0, 0, mapWidth, mapHeight];
+			return box;
+		}
+		
+		/** A client point in map units. Falls back to 1:1 when there is no usable CTM (tests). */
+		function gesturePoint(clientX, clientY)
+		{
+			try
+			{
+				const pt = mapRoot.createSVGPoint();
+				pt.x = clientX;
+				pt.y = clientY;
+				const matrix = mapRoot.getScreenCTM();
+				const inverse = matrix && typeof matrix.inverse === 'function' ? matrix.inverse() : null;
+				if(inverse && typeof pt.matrixTransform === 'function')
+				{
+					const out = pt.matrixTransform(inverse);
+					if(Number.isFinite(out.x) && Number.isFinite(out.y))
+						return out;
+				}
+			}
+			catch(error) { /* fall through */ }
+			return { x: clientX, y: clientY };
+		}
+		
+		/**
+		 * Apply a viewBox, clamped to the map. Zooming out stops at the whole canvas, zooming in at
+		 * GESTURE_MIN_VIEW, and the view never leaves [0, mapWidth] x [0, mapHeight] - without that,
+		 * a drag could put the map off screen with no way back except Reset.
+		 */
+		function setViewBoxClamped(x, y, width, height)
+		{
+			let w = Math.min(Math.max(width, GESTURE_MIN_VIEW), mapWidth);
+			let h = Math.min(Math.max(height, GESTURE_MIN_VIEW), mapHeight);
+			// Keep the aspect the gesture started with; the clamp above can break it at the edges.
+			const aspect = width / height;
+			if(w / h > aspect)
+				w = h * aspect;
+			else
+				h = w / aspect;
+			x = Math.min(Math.max(x, 0), mapWidth - w);
+			y = Math.min(Math.max(y, 0), mapHeight - h);
+			mapRoot.setAttribute('viewBox', `${x} ${y} ${w} ${h}`);
+		}
+		
+		function pointerMidpoint()
+		{
+			const points = Array.from(gesture.pointers.values());
+			if(points.length === 1)
+				return { x: points[0].x, y: points[0].y };
+			return { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
+		}
+		
+		function pointerDistance()
+		{
+			const points = Array.from(gesture.pointers.values());
+			if(points.length < 2)
+				return 0;
+			return Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+		}
+		
+		mapRoot.style.touchAction = 'none';   // the browser must not pan or zoom the page for us
+		
+		mapRoot.addEventListener('pointerdown', function(event)
+		{
+			if(event.pointerType === 'mouse' && event.button !== 0)
+				return;
+			gesture.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+			gesture.moved = 0;
+			gesture.lastMid = pointerMidpoint();
+			gesture.lastDist = pointerDistance();
+			if(gesture.pointers.size === 1)
+			{
+				gesture.suppressClick = false;
+				gesture.down = { x: event.clientX, y: event.clientY };
+			}
+			if(typeof mapRoot.setPointerCapture === 'function')
+			{
+				try { mapRoot.setPointerCapture(event.pointerId); } catch(error) { /* not capturable */ }
+			}
+		});
+		
+		mapRoot.addEventListener('pointermove', function(event)
+		{
+			if(!gesture.pointers.has(event.pointerId))
+				return;
+			gesture.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+			if(gesture.down !== null)
+				gesture.moved = Math.max(gesture.moved,
+					Math.abs(event.clientX - gesture.down.x) + Math.abs(event.clientY - gesture.down.y));
+			if(gesture.moved > GESTURE_SLOP)
+				gesture.suppressClick = true;
+			if(gesture.moved <= GESTURE_SLOP && gesture.pointers.size < 2)
+				return;   // still a tap
+			
+			const mid = pointerMidpoint();
+			const view = readViewBox();
+			// Both ends of the movement are converted with the CURRENT viewBox, so the difference is
+			// the finger's travel in map units - no need to know where the object sits on the page.
+			const before = gesturePoint(gesture.lastMid.x, gesture.lastMid.y);
+			const after = gesturePoint(mid.x, mid.y);
+			let x = view[0] - (after.x - before.x);
+			let y = view[1] - (after.y - before.y);
+			let width = view[2], height = view[3];
+			
+			const distance = pointerDistance();
+			if(gesture.pointers.size >= 2 && gesture.lastDist > 0 && distance > 0)
+			{
+				// Pinch: scale the view about the map point under the fingers, so that point stays
+				// under them. Fingers apart means the view shrinks (zoom in).
+				const factor = gesture.lastDist / distance;
+				width = view[2] * factor;
+				height = view[3] * factor;
+				const anchor = after;
+				x = anchor.x - (anchor.x - view[0]) * factor;
+				y = anchor.y - (anchor.y - view[1]) * factor;
+			}
+			
+			setViewBoxClamped(x, y, width, height);
+			gesture.lastMid = mid;
+			gesture.lastDist = distance;
+		});
+		
+		function endGesture(event)
+		{
+			gesture.pointers.delete(event.pointerId);
+			gesture.lastMid = pointerMidpoint();
+			gesture.lastDist = pointerDistance();
+			if(gesture.pointers.size === 0)
+			{
+				gesture.down = null;
+				// The browser may or may not send a click after the drag; if it does, swallow exactly
+				// one and then let real taps through again.
+				if(gesture.suppressClick)
+					setTimeout(function() { gesture.suppressClick = false; }, 250);
+			}
+		}
+		mapRoot.addEventListener('pointerup', endGesture);
+		mapRoot.addEventListener('pointercancel', endGesture);
+		mapRoot.addEventListener('pointerleave', endGesture);
+		
+		// Capture phase: runs before the region paths' own click listeners, which are on the targets.
+		mapRoot.addEventListener('click', function(event)
+		{
+			if(!gesture.suppressClick)
+				return;
+			event.stopPropagation();
+			event.preventDefault();
+		}, true);
 		let global = [], clicked = [], childrenElements = [], filterElems = [], jsonCountry = [], loaded = [], txtSorted  = [], txtAux = [], parsed = [], loadedPins = [], jsonLoaded = {CC: '', Id: undefined, JsonData: undefined, Name: ''}, txtLoaded = {CC: '', Id: undefined, Name: '', TxtData: undefined}, loadedBuckets = {}, countryElementById = {}, 
 		transContinental = ['AM', 'AZ', 'CY', 'EG', 'GE', 'ID', 'KZ', 'RU', 'TR'],
 		emptyCountries = ['AI', 'IO', 'PN', 'VA'],		smallC = ['AD', 'GI', 'LI', 'MC', 'SM', 'VA'],
