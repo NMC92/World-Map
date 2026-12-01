@@ -1,6 +1,6 @@
 // Bumped whenever Earth.js changes, so the console can prove which build is
 // running. A stale cached bundle has already cost one round of debugging.
-window.__mappuBuild = '2026-12-01-pin-scale-units';
+window.__mappuBuild = '2026-12-01-pin-layer-centre';
 
 // The lat/lon → map-frame maths, the parish point-in-polygon and the click chain
 // are in their own module so node can check them: tools/test-gps-frame.mjs. See
@@ -136,10 +136,17 @@ $(function()
 	{
 		const txt1 = 'AuxFiles/', txt2 = 'Continents+Countries', txt3 = '.txt', txt4 = '.json', txt5 = 'imgs/', txt6 = '.png', txt7='Earth+Continents+Countries',txt8='/Pins', $map = $(a.target.contentDocument), $paths = $map.find('path'), pathsAsValues = Object.values($paths).slice(0,1),
 		mapSvg = $map[0].children[0], mapWidth = $map[0].children[0].getBBox().width, mapHeight = $map[0].children[0].getBBox().height, htmlPaths = $map[0].querySelector('svg');
+		
+		// Pins live in their own layer, kept ABOVE the geometry by moving it to the end after any
+		// child paths are appended. A parent that keeps its fill draws its pins, and for an unsplit
+		// country the children are appended while that same click is still being handled - so the
+		// villages were landing on top of the pins. The layer fixes the order once, for every level.
+		const pinLayer = $map[0].createElementNS("http://www.w3.org/2000/svg", "g");
+		pinLayer.setAttributeNS(null, "id", "pin-layer");
+		htmlPaths.appendChild(pinLayer);
 		let global = [], clicked = [], childrenElements = [], filterElems = [], jsonCountry = [], loaded = [], txtSorted  = [], txtAux = [], parsed = [], loadedPins = [], jsonLoaded = {CC: '', Id: undefined, JsonData: undefined, Name: ''}, txtLoaded = {CC: '', Id: undefined, Name: '', TxtData: undefined}, loadedBuckets = {}, countryElementById = {}, 
 		transContinental = ['AM', 'AZ', 'CY', 'EG', 'GE', 'ID', 'KZ', 'RU', 'TR'],
-		emptyCountries = ['AI', 'IO', 'PN', 'VA'],
-		smallC = ['AD', 'GI', 'LI', 'MC', 'SM', 'VA'],
+		emptyCountries = ['AI', 'IO', 'PN', 'VA'],		smallC = ['AD', 'GI', 'LI', 'MC', 'SM', 'VA'],
 		start, end, globalJson, countryCode = '', second = '', diffCCode = false, loader = false, progressBar = document.getElementById("progress-bar"), progressValue = document.getElementById("progress-value"), zooming = false, pinClicked = false, focusedPin = null, containerLoaded = false, resizeVar = 60;
 		
 		/**
@@ -777,6 +784,7 @@ $(function()
 				fragment.appendChild(makeChildPath(record, row[0]));
 			}
 			htmlPaths.append(fragment);
+			htmlPaths.appendChild(pinLayer);
 			end = now();
 			printStats(`Finished creating Paths for ${globEl.Element.Name_Child}!`);
 		}
@@ -905,7 +913,10 @@ $(function()
 		 */
 		function showRegionPins(globEl, doc)
 		{
-			let matchingPins = pinsForCurrentRegion();
+			// The pins of the element this was called FOR, not of whatever is on top of the clicked
+			// stack: Back calls it for the parent while the child is still the clicked element, and
+			// the dropdown listed the child's pins.
+			let matchingPins = pinsForCurrentRegion(globEl.Element);
 			if(matchingPins.length > 0)
 			{
 				let fragment = document.createDocumentFragment();
@@ -1057,7 +1068,7 @@ $(function()
 				else
 					$(document).find('select')[0].options.selectedIndex = 0;
 				
-				htmlPaths.append(fragment);
+				pinLayer.appendChild(fragment);
 				zoomOnElement(globEl, doc);
 			}
 		}
@@ -1735,7 +1746,14 @@ $(function()
 				$("#reset" ).prop("disabled", false);
 				$("#back" ).prop("disabled", false);
 				zooming = false;
-				let viewBox = `${boundingRect.x*0.9999875} ${boundingRect.y*0.999975} ${boundingRect.width*3.33} ${boundingRect.height*3.33}`
+				// CENTRE the pin. The bbox corner used to be the viewBox origin, so selecting a pin
+				// put it in the top-left corner of the screen with the rest of the view to its right
+				// and below. 3.33 keeps the zoom level the corner version used; it is now symmetric.
+				const pinViewWidth = boundingRect.width * 3.33;
+				const pinViewHeight = boundingRect.height * 3.33;
+				const pinCentreX = boundingRect.x + boundingRect.width / 2;
+				const pinCentreY = boundingRect.y + boundingRect.height / 2;
+				let viewBox = `${pinCentreX - pinViewWidth / 2} ${pinCentreY - pinViewHeight / 2} ${pinViewWidth} ${pinViewHeight}`;
 				setViewBoxAnimated(svg, viewBox, 300);
 			}
 			else
@@ -3240,6 +3258,7 @@ $(function()
 				fragment.appendChild(newPath);
 			}
 			htmlPaths.append(fragment);
+			htmlPaths.appendChild(pinLayer);
 			end = now();
 			printStats(`Finished creating Paths for ${globEl.Element.Name_Child}!`);
 
