@@ -1,6 +1,6 @@
 // Bumped whenever Earth.js changes, so the console can prove which build is
 // running. A stale cached bundle has already cost one round of debugging.
-window.__mappuBuild = '2026-12-01-clean-pins';
+window.__mappuBuild = '2026-12-01-pin-scale-units';
 
 // The lat/lon → map-frame maths, the parish point-in-polygon and the click chain
 // are in their own module so node can check them: tools/test-gps-frame.mjs. See
@@ -923,7 +923,12 @@ $(function()
 						const box = globEl.Path.getBBox();
 						if(!box || !(box.height > 0))
 							return 1;
-						return Math.min(PIN_SCALE_MAX, Math.max(1, box.height / PIN_SIZE_REFERENCE_HEIGHT));
+						// getBBox returns the path's own user space, which is the STORED (raw) units -
+						// the scale(60) sits on the parent group. The reference below is in viewBox
+						// units (what the map is actually drawn in), so the measured height has to be
+						// lifted by resizeVar first. Dividing a raw height by a viewBox one clamped
+						// every element to 1 and nothing ever scaled.
+						return Math.min(PIN_SCALE_MAX, Math.max(1, (box.height * resizeVar) / PIN_SIZE_REFERENCE_HEIGHT));
 					}
 					catch(error) { return 1; }
 				})();
