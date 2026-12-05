@@ -1171,6 +1171,16 @@ $(function()
 							imgPin.addEventListener('mouseover', () => onPinHoverIn(foundPin));
 							imgPin.addEventListener('mouseout', () => onPinHoverOut(foundPin));
 							imgPin.addEventListener('click', () => onPinClick(foundPin, pathPin));
+							// A picture whose fetch fails - offline, a flaky link, a stale cached 404 -
+							// leaves the browser's torn-image glyph on screen for the rest of the session,
+							// because an SVG <image> has no fallback of its own. Drop it and let the pin
+							// stand on its teardrop, which is exactly how a pin with no picture looks.
+							imgPin.addEventListener('error', () => {
+								if(foundPin.Img === imgPin)
+									foundPin.Img = pathPin;
+								imgPin.remove();
+								console.log(`Pin image unavailable: ${foundPin.Element_Id}-${foundPin.Id} ${foundPin.Name}`);
+							});
 						}
 						
 						foundPin.Path = pathPin;
