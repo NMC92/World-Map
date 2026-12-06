@@ -7125,14 +7125,6 @@
   "artist": "GualdimG",
   "page": "https://commons.wikimedia.org/wiki/File:Col%C3%A9gio_Vasco_da_Gama_16.jpg"
  },
- "AuxFiles/imgs/3/30/54224/2375172/1702263/2785269/2641546/2523701/4.png": {
-  "file": "Villa Manner 01.jpg",
-  "source": "Wikimedia Commons",
-  "license": "CC BY-SA 4.0",
-  "artist": "Valokuvia",
-  "page": "https://commons.wikimedia.org/wiki/File:Villa_Manner_01.jpg",
-  "added": "2026-12-05"
- },
  "AuxFiles/imgs/3/30/295480/2897141/5400890/6384159/29.png": {
   "file": "Mural 50 anos do 25 de Abril por Mariana Malhão, MOAMI, Petra-Preta, Tamara Alves.jpg",
   "source": "Wikimedia Commons",
@@ -7179,6 +7171,14 @@
   "license": "CC BY-SA 2.0",
   "artist": "Vitor Oliveira from Torres Vedras, PORTUGAL",
   "page": "https://commons.wikimedia.org/wiki/File:Fonte_dos_Passarinhos_-_Cane%C3%A7as_-_Portugal_(4954360287).jpg",
+  "added": "2026-12-05"
+ },
+ "AuxFiles/imgs/3/30/54224/2375172/1702263/2785269/2641546/2523701/2574348/2.png": {
+  "file": "Villa Manner 01.jpg",
+  "source": "Wikimedia Commons",
+  "license": "CC BY-SA 4.0",
+  "artist": "Valokuvia",
+  "page": "https://commons.wikimedia.org/wiki/File:Villa_Manner_01.jpg",
   "added": "2026-12-05"
  }
 }
