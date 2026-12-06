@@ -215,6 +215,11 @@ $(function()
 		function pointerMidpoint()
 		{
 			const points = Array.from(gesture.pointers.values());
+			// Zero pointers is a real state: endGesture runs after the last pointer is deleted, and
+			// reading points[0].x there threw a TypeError out of the pointerup handler on EVERY
+			// click. Callers that can see an empty gesture ask for null and keep their old value.
+			if(points.length === 0)
+				return null;
 			if(points.length === 1)
 				return { x: points[0].x, y: points[0].y };
 			return { x: (points[0].x + points[1].x) / 2, y: (points[0].y + points[1].y) / 2 };
@@ -243,10 +248,10 @@ $(function()
 				gesture.suppressClick = false;
 				gesture.down = { x: event.clientX, y: event.clientY };
 			}
-			if(typeof mapRoot.setPointerCapture === 'function')
-			{
-				try { mapRoot.setPointerCapture(event.pointerId); } catch(error) { /* not capturable */ }
-			}
+			// NO pointer capture here. Capturing on pointerdown retargets the pointerup, and the
+			// browser then fires `click` at the capturing element instead of at the parish path the
+			// finger landed on - so every tap on a region became a no-op. Capture is taken in
+			// pointermove, at the moment a drag actually starts; a tap never needs it.
 		});
 		
 		mapRoot.addEventListener('pointermove', function(event)
@@ -259,6 +264,15 @@ $(function()
 					Math.abs(event.clientX - gesture.down.x) + Math.abs(event.clientY - gesture.down.y));
 			if(gesture.moved > GESTURE_SLOP)
 				gesture.suppressClick = true;
+			if(gesture.moved > GESTURE_SLOP && typeof mapRoot.setPointerCapture === 'function')
+			{
+				// Capture only once this is a drag, never on a tap: capturing earlier retargets the
+				// pointerup and the browser fires `click` at mapRoot, so region taps stop working.
+				for(const capturedId of gesture.pointers.keys())
+				{
+					try { mapRoot.setPointerCapture(capturedId); } catch(error) { /* not capturable */ }
+				}
+			}
 			if(gesture.moved <= GESTURE_SLOP && gesture.pointers.size < 2)
 				return;   // still a tap
 			
@@ -293,7 +307,11 @@ $(function()
 		function endGesture(event)
 		{
 			gesture.pointers.delete(event.pointerId);
-			gesture.lastMid = pointerMidpoint();
+			// Keep the last known midpoint/distance when the gesture ends: with no pointers left,
+			// there is nothing to compute, and asking for it crashed the handler (see pointerMidpoint).
+			const mid = pointerMidpoint();
+			if(mid !== null)
+				gesture.lastMid = mid;
 			gesture.lastDist = pointerDistance();
 			if(gesture.pointers.size === 0)
 			{
