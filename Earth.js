@@ -1,6 +1,6 @@
 // Bumped whenever Earth.js changes, so the console can prove which build is
 // running. A stale cached bundle has already cost one round of debugging.
-window.__mappuBuild = '2026-12-07-stroke-scale';
+window.__mappuBuild = '2026-12-07-stroke-scale2';
 
 // The lat/lon → map-frame maths, the parish point-in-polygon and the click chain
 // are in their own module so node can check them: tools/test-gps-frame.mjs. See
@@ -1833,22 +1833,31 @@ $(function()
 		 * Calibrate with STROKE_REFERENCE_UNITS: at that width the scale is exactly 1 and Portugal
 		 * looks precisely as it does today.
 		 */
-		const STROKE_REFERENCE_UNITS = 3371;   // Portugal's drawn box width, map units
+		const STROKE_REFERENCE_UNITS = 56;   // Portugal's drawn box width, measured, map units
 		const STROKE_SCALE_MIN = 0.7, STROKE_SCALE_MAX = 1.4;
 		let strokeScale = 1;
 
 		function setStrokeScaleFor(globEl)
 		{
 			strokeScale = 1;
-			if(globEl === undefined || globEl === null || globEl.Path === undefined || globEl.Path === null)
+			// Scale by the COUNTRY this view belongs to, not by the view itself: clicked is
+			// [planet, continent, country, district, ...], so everything inside Portugal keeps
+			// Portugal's factor and the owner's tuned parish strokes stay exactly as they are.
+			// Before a country is open there is nothing to scale against, so the planet and the
+			// continents keep exactly the CSS they have today.
+			if(clicked.length <= 2)
+				return;
+			const country = clicked[2];
+			const unit = country !== null && country !== undefined && country.Path !== null && country.Path !== undefined ? country : globEl;
+			if(unit === undefined || unit === null || unit.Path === undefined || unit.Path === null)
 				return;
 			let width = 0;
-			try { width = globEl.Path.getBBox().width; } catch(error) { return; }
+			try { width = unit.Path.getBBox().width; } catch(error) { return; }
 			if(!(width > 0))
 				return;
 			const raw = Math.sqrt(width / STROKE_REFERENCE_UNITS);
 			strokeScale = Math.min(STROKE_SCALE_MAX, Math.max(STROKE_SCALE_MIN, raw));
-			console.log(`[stroke] ${globEl.Element.Name_Child}: view ${width.toFixed(0)} units -> ${strokeScale.toFixed(2)}x (raw ${raw.toFixed(2)})`);
+			console.log(`[stroke] ${unit.Element.Name_Child}: view ${width.toFixed(1)} units -> ${strokeScale.toFixed(2)}x (raw ${raw.toFixed(2)})`);
 		}
 
 		function applyStrokeScale(path)
