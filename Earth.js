@@ -1,6 +1,6 @@
 // Bumped whenever Earth.js changes, so the console can prove which build is
 // running. A stale cached bundle has already cost one round of debugging.
-window.__mappuBuild = '2026-12-07-stroke-scale2';
+window.__mappuBuild = '2026-12-07-stroke-scale3';
 
 // The lat/lon → map-frame maths, the parish point-in-polygon and the click chain
 // are in their own module so node can check them: tools/test-gps-frame.mjs. See
@@ -1840,14 +1840,14 @@ $(function()
 		function setStrokeScaleFor(globEl)
 		{
 			strokeScale = 1;
-			// Scale by the COUNTRY this view belongs to, not by the view itself: clicked is
-			// [planet, continent, country, district, ...], so everything inside Portugal keeps
-			// Portugal's factor and the owner's tuned parish strokes stay exactly as they are.
-			// Before a country is open there is nothing to scale against, so the planet and the
-			// continents keep exactly the CSS they have today.
-			if(clicked.length <= 2)
+			// Scale by the COUNTRY this view belongs to, not by the view itself. When a country's
+			// own children are being drawn, `clicked` is still [planet, continent] and the country
+			// is the element being opened, so it is picked from globEl there and from clicked[2]
+			// deeper down. Before a country is open (planet, continents) nothing is scaled.
+			const level = parseInt(globEl.Element.AdminLevel_Child);
+			if(!(level >= 2))
 				return;
-			const country = clicked[2];
+			const country = level > 2 && clicked.length > 2 ? clicked[2] : globEl;
 			const unit = country !== null && country !== undefined && country.Path !== null && country.Path !== undefined ? country : globEl;
 			if(unit === undefined || unit === null || unit.Path === undefined || unit.Path === null)
 				return;
