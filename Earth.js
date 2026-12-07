@@ -1,6 +1,6 @@
 // Bumped whenever Earth.js changes, so the console can prove which build is
 // running. A stale cached bundle has already cost one round of debugging.
-window.__mappuBuild = '2026-12-07-compass-and-replay';
+window.__mappuBuild = '2026-12-07-stroke-scale';
 
 // The lat/lon → map-frame maths, the parish point-in-polygon and the click chain
 // are in their own module so node can check them: tools/test-gps-frame.mjs. See
@@ -1293,6 +1293,8 @@ $(function()
 
 		function applyEvList(globEl, element)
 		{
+			// The view being opened decides the stroke weight for everything drawn inside it.
+			setStrokeScaleFor(globEl);
 			// loadPins used to be declared here. It is now at the same level as
 			// applyEvList, because renderChildrenFromGeometry calls it too and a
 			// function declared inside applyEvList is not in scope there - the call
@@ -1818,6 +1820,56 @@ $(function()
 		}
 		
 		/**
+		 * Stroke WEIGHT scaled to the country being viewed.
+		 *
+		 * The CSS gives each admin level one fixed `stroke-width` in MAP UNITS, so a value tuned on
+		 * Portugal is wrong everywhere else: Portugal's drawn box is about 3,371 units wide, French
+		 * Guiana's is roughly 2,500 and San Marino's a few dozen. A dictionary of widths per country
+		 * would be 200+ hand entries that go stale whenever a country is re-cut, so the weight is
+		 * derived instead: the square root of the view's drawn width relative to Portugal's, clamped
+		 * so a bad measurement can only ever nudge the line, never wreck it.
+		 *
+		 * The CSS class still owns colour, fill and hover; only the width is overridden, inline.
+		 * Calibrate with STROKE_REFERENCE_UNITS: at that width the scale is exactly 1 and Portugal
+		 * looks precisely as it does today.
+		 */
+		const STROKE_REFERENCE_UNITS = 3371;   // Portugal's drawn box width, map units
+		const STROKE_SCALE_MIN = 0.7, STROKE_SCALE_MAX = 1.4;
+		let strokeScale = 1;
+
+		function setStrokeScaleFor(globEl)
+		{
+			strokeScale = 1;
+			if(globEl === undefined || globEl === null || globEl.Path === undefined || globEl.Path === null)
+				return;
+			let width = 0;
+			try { width = globEl.Path.getBBox().width; } catch(error) { return; }
+			if(!(width > 0))
+				return;
+			const raw = Math.sqrt(width / STROKE_REFERENCE_UNITS);
+			strokeScale = Math.min(STROKE_SCALE_MAX, Math.max(STROKE_SCALE_MIN, raw));
+			console.log(`[stroke] ${globEl.Element.Name_Child}: view ${width.toFixed(0)} units -> ${strokeScale.toFixed(2)}x (raw ${raw.toFixed(2)})`);
+		}
+
+		function applyStrokeScale(path)
+		{
+			if(Math.abs(strokeScale - 1) < 0.02 || path === null || path === undefined || !path.ownerDocument)
+				return;
+			try
+			{
+				const view = path.ownerDocument.defaultView;
+				if(view === null)
+					return;
+				// Read what the class resolved to, so any CSS tuning stays authoritative.
+				const base = parseFloat(view.getComputedStyle(path).strokeWidth);
+				if(!Number.isFinite(base) || base <= 0)
+					return;
+				path.style.strokeWidth = (base * strokeScale).toFixed(5);
+			}
+			catch(error) { /* a stroke weight is cosmetic; never let it break a draw */ }
+		}
+
+		/**
 		 * Styles a path for an element. Throws a useful message rather than a bare
 		 * "Cannot read properties of undefined" if it is handed nothing - this call
 		 * site was reporting exactly that with no clue which argument was at fault.
@@ -1898,6 +1950,7 @@ $(function()
 				diffCCode = false;
 				path.classList.add(`style-${element.AdminLevel_Child}`);
 			}
+			applyStrokeScale(path);
 			return path;
 		}
 		
