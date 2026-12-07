@@ -1,6 +1,6 @@
 // Bumped whenever Earth.js changes, so the console can prove which build is
 // running. A stale cached bundle has already cost one round of debugging.
-window.__mappuBuild = '2026-12-06-click-fix';
+window.__mappuBuild = '2026-12-07-compass-and-replay';
 
 // The lat/lon → map-frame maths, the parish point-in-polygon and the click chain
 // are in their own module so node can check them: tools/test-gps-frame.mjs. See
@@ -338,6 +338,9 @@ $(function()
 		transContinental = ['AM', 'AZ', 'CY', 'EG', 'GE', 'ID', 'KZ', 'RU', 'TR'],
 		emptyCountries = ['AI', 'IO', 'PN', 'VA'],		smallC = ['AD', 'GI', 'LI', 'MC', 'SM', 'VA'],
 		start, end, globalJson, countryCode = '', second = '', diffCCode = false, loader = false, progressBar = document.getElementById("progress-bar"), progressValue = document.getElementById("progress-value"), zooming = false, pinClicked = false, focusedPin = null, containerLoaded = false, resizeVar = 60;
+		// A region click that arrived while `loader` was true, kept so it can be replayed once the
+		// load finishes instead of being dropped (which looked like "the first click does nothing").
+		let pendingClick = null;
 		
 		/**
 		 * Where a pin's image lives.
@@ -463,6 +466,21 @@ $(function()
 				$("#back" ).prop("disabled", false);
 			}
 			loader = false;
+			// Replay a click that arrived mid-load: it was kept instead of dropped, and the app is
+			// now ready to act on it. Only the most recent one is kept, so a burst cannot cascade.
+			if(pendingClick !== null)
+			{
+				const replay = pendingClick;
+				pendingClick = null;
+				try
+				{
+					replay.target.dispatchEvent(new MouseEvent('click', {
+						bubbles: true, cancelable: true, view: window,
+						clientX: replay.clientX, clientY: replay.clientY,
+					}));
+				}
+				catch(error) { /* replay is a courtesy; never let it break the load */ }
+			}
 		}
 		
 		function binarySearchGlobal(array, targetValue)
@@ -1612,7 +1630,13 @@ $(function()
 				//console.log("The Pixel clicked was: " + svgP.x + ", " + svgP.y);
 				
 				if(loader)
+				{
+					// A click that lands while the app is loading used to vanish, which reads as
+					// "the first click did nothing and I had to click again". Keep the last one and
+					// replay it when the load finishes (see hideLoader).
+					pendingClick = { target: el.target, clientX: el.clientX, clientY: el.clientY };
 					return;
+				}
 				if(parseInt(globEl.Element.AdminLevel_Child) === 0)
 					$('#reset').show();
 				$('#span').show();
@@ -2784,6 +2808,41 @@ $(function()
 		}
 
 		/**
+		 * The compass bearing of the top of the phone, from the full device orientation.
+		 *
+		 * `alpha` alone is NOT a heading: it is the rotation about the device's own z axis, so it
+		 * swings as soon as the phone is tilted. Reading alpha alone is why the cone went haywire
+		 * when the phone was leaned forward or backward. Projecting the device frame onto the
+		 * horizontal plane (the standard deviceorientation compass) keeps the bearing steady under
+		 * tilt, as Google Maps does.
+		 *
+		 * A phone lying flat has no defined bearing - this returns null there, and the cone falls
+		 * back to the direction of travel, exactly as it did before the compass existed.
+		 */
+		function absoluteCompassHeading(alpha, beta, gamma)
+		{
+			const deg = Math.PI / 180;
+			const b = beta * deg, g = gamma * deg, a = alpha * deg;
+			const cX = Math.cos(b), cY = Math.cos(g), cZ = Math.cos(a);
+			const sX = Math.sin(b), sY = Math.sin(g), sZ = Math.sin(a);
+			// Device axes projected onto the screen plane. Vx/Vy are the components of the
+			// device's back-to-front axis seen from above.
+			const Vx = -cZ * sY - sZ * sX * cY;
+			const Vy = -sZ * sY + cZ * sX * cY;
+			if(Math.abs(Vx) < 1e-9 && Math.abs(Vy) < 1e-9)
+				return null;                   // flat on a table: no bearing to show
+			let heading = Math.atan(Vx / Vy);
+			if(Vy < 0)
+				heading += Math.PI;
+			if(heading < 0)
+				heading += 2 * Math.PI;
+			// The phone's own rotation (portrait / landscape) turns the screen, so the bearing
+			// reported above is the long edge's - correct it to the top of the screen.
+			const screenAngle = Number(screen && screen.orientation && screen.orientation.angle) || 0;
+			return ((heading / deg) + screenAngle + 360) % 360;
+		}
+
+		/**
 		 * Bind the device compass, so the cone shows which way the phone points without
 		 * the user having to move. iOS needs a user gesture to grant it, so this is
 		 * called from the Locate press.
@@ -2802,9 +2861,8 @@ $(function()
 				// iOS: absolute compass heading, valid while standing still.
 				if(Number.isFinite(event.webkitCompassHeading))
 					degrees = event.webkitCompassHeading;
-				// Android: alpha is degrees counter-clockwise from north, absolute only.
-				else if(event.absolute === true && Number.isFinite(event.alpha))
-					degrees = 360 - event.alpha;
+				else if(event.absolute === true && Number.isFinite(event.alpha) && Number.isFinite(event.beta) && Number.isFinite(event.gamma))
+					degrees = absoluteCompassHeading(event.alpha, event.beta, event.gamma);
 				if(degrees === null)
 					return;
 				const next = ((degrees % 360) + 360) % 360;
