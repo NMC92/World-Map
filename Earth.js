@@ -1,6 +1,6 @@
 // Bumped whenever Earth.js changes, so the console can prove which build is
 // running. A stale cached bundle has already cost one round of debugging.
-window.__mappuBuild = '2026-12-07-stroke-scale3';
+window.__mappuBuild = '2026-12-08-compass-follow';
 
 // The lat/lon → map-frame maths, the parish point-in-polygon and the click chain
 // are in their own module so node can check them: tools/test-gps-frame.mjs. See
@@ -2928,7 +2928,10 @@ $(function()
 				if(degrees === null)
 					return;
 				const next = ((degrees % 360) + 360) % 360;
-				if(compassHeading !== null && Math.abs(next - compassHeading) < 1)
+				// Only skip a re-draw when the change is too small to see. This was 1 degree, which
+				// made the cone feel rigid next to Google Maps; 0.5 follows a slow turn without
+				// letting compass noise make the arrow twitch.
+				if(compassHeading !== null && Math.abs(next - compassHeading) < 0.5)
 					return;
 				compassHeading = next;
 				gpsOrientCone();
