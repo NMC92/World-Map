@@ -7235,5 +7235,21 @@
   "artist": "NMC92",
   "page": "",
   "added": "2026-12-12"
+ },
+ "AuxFiles/imgs/3/30/49715/223407/2615964/2635725/0.png": {
+  "file": "Ruiny zamku w Raciążku.jpg",
+  "source": "Wikimedia Commons",
+  "license": "CC BY-SA 3.0 pl",
+  "artist": "ZeroJeden",
+  "page": "https://commons.wikimedia.org/wiki/File:Ruiny%20zamku%20w%20Raci%C4%85%C5%BCku.jpg",
+  "added": "2026-12-16"
+ },
+ "AuxFiles/imgs/3/30/49715/223407/2615964/2635725/1.png": {
+  "file": "Raciążek Kościół 1a.JPG",
+  "source": "Wikimedia Commons",
+  "license": "CC BY-SA 3.0",
+  "artist": "The original uploader was Clerkus at Polish Wikipedia.",
+  "page": "https://commons.wikimedia.org/wiki/File:Raci%C4%85%C5%BCek%20Ko%C5%9Bci%C3%B3%C5%82%201a.JPG",
+  "added": "2026-12-16"
  }
 }
