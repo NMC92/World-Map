@@ -4647,14 +4647,6 @@
   "page": "https://github.com/NMC92/World-Map",
   "added": "2026-11-27"
  },
- "AuxFiles/imgs/3/30/295480/2897141/5400888/6519343/3.png": {
-  "file": "Capela da Falagueira, Falagueira-Venda Nova.jpg",
-  "source": "Own work",
-  "license": "CC BY-SA 4.0",
-  "artist": "NMC92",
-  "page": "https://github.com/NMC92/World-Map",
-  "added": "2026-11-27"
- },
  "AuxFiles/imgs/3/30/295480/2897141/5400888/6519343/10.png": {
   "file": "Junta de Freguesia da Falagueira-Venda Nova.jpg",
   "source": "Own work",
@@ -7366,6 +7358,38 @@
  },
  "AuxFiles/imgs/3/30/295480/2897141/5400888/6519345/9.png": {
   "file": "Academia Militar, Amadora.jpg",
+  "source": "Own work",
+  "license": "CC BY-SA 4.0",
+  "artist": "NMC92",
+  "page": "https://github.com/NMC92/World-Map",
+  "added": "2026-12-31"
+ },
+ "AuxFiles/imgs/3/30/295480/2897141/5400893/6528458/14.png": {
+  "file": "Rio Jamor, Parque Urbano Felício Loureiro.jpg",
+  "source": "Own work",
+  "license": "CC BY-SA 4.0",
+  "artist": "NMC92",
+  "page": "https://github.com/NMC92/World-Map",
+  "added": "2026-12-31"
+ },
+ "AuxFiles/imgs/3/30/295480/2897141/5400893/6528458/17.png": {
+  "file": "Parque infantil, Parque Urbano Felício Loureiro.jpg",
+  "source": "Own work",
+  "license": "CC BY-SA 4.0",
+  "artist": "NMC92",
+  "page": "https://github.com/NMC92/World-Map",
+  "added": "2026-12-31"
+ },
+ "AuxFiles/imgs/3/30/295480/2897141/5400890/6427497/7.png": {
+  "file": "Hospital de Santo António dos Capuchos.jpg",
+  "source": "Own work",
+  "license": "CC BY-SA 4.0",
+  "artist": "NMC92",
+  "page": "https://github.com/NMC92/World-Map",
+  "added": "2026-12-31"
+ },
+ "AuxFiles/imgs/3/30/295480/2897141/5400888/6519343/3.png": {
+  "file": "Igreja Nossa Senhora da Lapa, Falagueira.jpg",
   "source": "Own work",
   "license": "CC BY-SA 4.0",
   "artist": "NMC92",
