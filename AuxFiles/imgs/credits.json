@@ -1783,14 +1783,6 @@
   "page": "https://commons.wikimedia.org/wiki/File:Parque%20de%20Delfim%20Guimaraes%20AMADORA%20PORTUGAL%20Photographed%20by%20Ph.G.%20de%20MENDONCA%20(Wikidata%20Q98940408).jpg",
   "added": "2026-11-12"
  },
- "AuxFiles/imgs/3/30/295480/2897141/5400888/6519345/9.png": {
-  "file": "Campus da Academia Militar na Amadora.jpg",
-  "source": "Wikimedia Commons",
-  "license": "CC BY-SA 4.0",
-  "artist": "Dvfernandes",
-  "page": "https://commons.wikimedia.org/wiki/File:Campus%20da%20Academia%20Militar%20na%20Amadora.jpg",
-  "added": "2026-11-12"
- },
  "AuxFiles/imgs/3/30/295480/2897141/5400888/6519345/14.png": {
   "file": "Galeria Municipal Artur Bual, Amadora 01.jpg",
   "source": "Wikimedia Commons",
@@ -7334,6 +7326,46 @@
  },
  "AuxFiles/imgs/3/30/295480/2897141/5400893/6528458/15.png": {
   "file": "Neptuno, Palácio de Queluz.jpg",
+  "source": "Own work",
+  "license": "CC BY-SA 4.0",
+  "artist": "NMC92",
+  "page": "https://github.com/NMC92/World-Map",
+  "added": "2026-12-31"
+ },
+ "AuxFiles/imgs/3/30/295480/2897141/5400893/6528458/71.png": {
+  "file": "Lago das Medalhas, Queluz.jpg",
+  "source": "Own work",
+  "license": "CC BY-SA 4.0",
+  "artist": "NMC92",
+  "page": "https://github.com/NMC92/World-Map",
+  "added": "2026-12-31"
+ },
+ "AuxFiles/imgs/3/30/295480/2897141/5400893/6528458/5.png": {
+  "file": "Centro de Saúde de Queluz.jpg",
+  "source": "Own work",
+  "license": "CC BY-SA 4.0",
+  "artist": "NMC92",
+  "page": "https://github.com/NMC92/World-Map",
+  "added": "2026-12-31"
+ },
+ "AuxFiles/imgs/3/30/295480/2897141/5400888/6519345/27.png": {
+  "file": "Junta de Freguesia da Venteira.jpg",
+  "source": "Own work",
+  "license": "CC BY-SA 4.0",
+  "artist": "NMC92",
+  "page": "https://github.com/NMC92/World-Map",
+  "added": "2026-12-31"
+ },
+ "AuxFiles/imgs/3/30/295480/2897141/5400893/6528458/16.png": {
+  "file": "Mercado de Queluz.jpg",
+  "source": "Own work",
+  "license": "CC BY-SA 4.0",
+  "artist": "NMC92",
+  "page": "https://github.com/NMC92/World-Map",
+  "added": "2026-12-31"
+ },
+ "AuxFiles/imgs/3/30/295480/2897141/5400888/6519345/9.png": {
+  "file": "Academia Militar, Amadora.jpg",
   "source": "Own work",
   "license": "CC BY-SA 4.0",
   "artist": "NMC92",
